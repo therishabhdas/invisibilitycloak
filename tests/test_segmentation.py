@@ -127,15 +127,16 @@ class CloakSegmenterTests(unittest.TestCase):
             CloakSegmenter([((0, 0, 0), (179, 255, 255))], blur_kernel_size=2)
 
     def test_application_displays_feed_and_both_masks(self):
-        frame = np.zeros((4, 5, 3), dtype=np.uint8)
-        background = np.full((4, 5, 3), 100, dtype=np.uint8)
-        raw_mask = np.full((4, 5), 255, dtype=np.uint8)
-        refined_mask = np.full((4, 5), 128, dtype=np.uint8)
-        output_frame = np.full((4, 5, 3), 200, dtype=np.uint8)
+        frame = np.zeros((180, 640, 3), dtype=np.uint8)
+        background = np.full((180, 640, 3), 100, dtype=np.uint8)
+        recalibrated_background = np.full((180, 640, 3), 150, dtype=np.uint8)
+        raw_mask = np.full((180, 640), 255, dtype=np.uint8)
+        refined_mask = np.full((180, 640), 128, dtype=np.uint8)
+        output_frame = np.full((180, 640, 3), 200, dtype=np.uint8)
 
         class FakeCamera:
             def __init__(self):
-                self.frames = iter([frame, frame])
+                self.frames = iter([frame, frame, frame, frame])
                 self.released = False
 
             def read(self):
@@ -161,31 +162,55 @@ class CloakSegmenterTests(unittest.TestCase):
         compositor = FakeCompositor()
         with patch("main.Camera", return_value=camera) as camera_factory, patch(
             "main.BackgroundStorage"
-        ), patch("main.select_background", return_value=background), patch(
+        ) as storage_factory, patch(
+            "main.select_background",
+            return_value=(background, "Bedroom"),
+        ), patch(
             "main.CloakSegmenter", FakeSegmenter
         ), patch(
             "main.InvisibilityCompositor", return_value=compositor
         ), patch("main.cv2.imshow") as imshow, patch(
-            "main.cv2.waitKey", return_value=ord("q")
-        ), patch("main.cv2.destroyAllWindows"):
+            "main.cv2.waitKey", side_effect=[ord("d"), ord("r"), ord("q")]
+        ), patch(
+            "main.recalibrate_selected_profile",
+            return_value=recalibrated_background,
+        ) as recalibrate, patch(
+            "builtins.input", return_value="YES"
+        ), patch("main.cv2.putText", wraps=cv2.putText) as put_text, patch(
+            "main.cv2.addWeighted", wraps=cv2.addWeighted
+        ) as blend_background, patch("main.cv2.destroyAllWindows"):
             application.main()
 
         camera_factory.assert_called_once()
         self.assertTrue(camera.released)
         self.assertEqual(
             [call.args[0] for call in imshow.call_args_list],
-            [
-                "Invisibility Cloak",
-                "Raw Cloak Mask",
-                "Refined Cloak Mask",
-                "Invisibility Output",
-            ],
+            ["Invisibility Cloak"] * 3,
         )
-        self.assertIs(imshow.call_args_list[1].args[1], raw_mask)
-        self.assertIs(imshow.call_args_list[2].args[1], refined_mask)
-        self.assertIs(imshow.call_args_list[3].args[1], output_frame)
+        self.assertTrue(all(call.args[1] is output_frame for call in imshow.call_args_list))
         self.assertEqual(
-            compositor.args, (frame, background, refined_mask)
+            compositor.args, (frame, recalibrated_background, refined_mask)
+        )
+        recalibrate.assert_called_once_with(
+            storage_factory.return_value, camera, "Bedroom"
+        )
+        overlay_text = [call.args[1] for call in put_text.call_args_list]
+        self.assertEqual(len(overlay_text), 11)
+        self.assertTrue(
+            all(call.args[5] == (255, 255, 255) for call in put_text.call_args_list)
+        )
+        self.assertEqual(blend_background.call_count, 11)
+        self.assertTrue(
+            all(
+                call.args[1] < 1 and call.args[3] < 1
+                for call in blend_background.call_args_list
+            )
+        )
+        self.assertTrue(any(text.startswith("FPS:") for text in overlay_text))
+        self.assertTrue(any("BG: Bedroom" in text for text in overlay_text))
+        self.assertTrue(any("Debug mask coverage:" in text for text in overlay_text))
+        self.assertTrue(
+            any("BG: Bedroom (recalibrated)" in text for text in overlay_text)
         )
 
 

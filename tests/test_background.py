@@ -11,7 +11,7 @@ import numpy as np
 from src.background import BackgroundCalibrator
 from src.background_storage import BackgroundStorage
 import main as application
-from main import select_background
+from main import recalibrate_selected_profile, select_background
 
 
 class SequenceCamera:
@@ -171,7 +171,7 @@ class BackgroundMenuTests(unittest.TestCase):
         self.storage.save("Bedroom", self.background)
         prompts = Mock(side_effect=["1", "1"])
 
-        selected = select_background(
+        selected, profile_name = select_background(
             self.storage,
             SequenceCamera([]),
             self.camera_frame,
@@ -180,6 +180,7 @@ class BackgroundMenuTests(unittest.TestCase):
         )
 
         np.testing.assert_array_equal(selected, self.background)
+        self.assertEqual(profile_name, "Bedroom")
 
     def test_creates_and_saves_new_profile(self):
         prompts = Mock(side_effect=["2", "Office", ""])
@@ -187,7 +188,7 @@ class BackgroundMenuTests(unittest.TestCase):
         with patch("main.config.CALIBRATION_FRAMES", 1), patch(
             "main.config.CALIBRATION_DELAY", 0
         ):
-            selected = select_background(
+            selected, profile_name = select_background(
                 self.storage,
                 SequenceCamera([self.background]),
                 self.camera_frame,
@@ -196,6 +197,7 @@ class BackgroundMenuTests(unittest.TestCase):
             )
 
         np.testing.assert_array_equal(selected, self.background)
+        self.assertEqual(profile_name, "Office")
         np.testing.assert_array_equal(
             self.storage.load("Office"), self.background
         )
@@ -224,7 +226,7 @@ class BackgroundMenuTests(unittest.TestCase):
         with patch("main.config.CALIBRATION_FRAMES", 1), patch(
             "main.config.CALIBRATION_DELAY", 0
         ):
-            selected = select_background(
+            selected, profile_name = select_background(
                 self.storage,
                 SequenceCamera([self.background + 1]),
                 self.camera_frame,
@@ -233,6 +235,28 @@ class BackgroundMenuTests(unittest.TestCase):
             )
 
         np.testing.assert_array_equal(selected, self.background + 1)
+        self.assertEqual(profile_name, "Bedroom")
+        np.testing.assert_array_equal(
+            self.storage.load("Bedroom"), self.background + 1
+        )
+
+    def test_runtime_recalibration_updates_only_the_active_profile(self):
+        self.storage.save("Bedroom", self.background)
+        camera = SequenceCamera([self.background + 1])
+        prompts = Mock(side_effect=["YES", ""])
+
+        with patch("main.config.CALIBRATION_FRAMES", 1), patch(
+            "main.config.CALIBRATION_DELAY", 0
+        ):
+            updated = recalibrate_selected_profile(
+                self.storage,
+                camera,
+                "Bedroom",
+                input_fn=prompts,
+                print_fn=Mock(),
+            )
+
+        np.testing.assert_array_equal(updated, self.background + 1)
         np.testing.assert_array_equal(
             self.storage.load("Bedroom"), self.background + 1
         )
