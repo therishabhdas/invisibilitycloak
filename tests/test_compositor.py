@@ -37,11 +37,12 @@ class InvisibilityCompositorTests(unittest.TestCase):
         np.testing.assert_array_equal(result, np.full((1, 1, 3), 100, dtype=np.uint8))
 
     def test_boundary_blending_is_smooth(self):
+        compositor = InvisibilityCompositor(feather_kernel_size=1)
         frame = np.zeros((1, 5, 3), dtype=np.uint8)
         background = np.full((1, 5, 3), 200, dtype=np.uint8)
         mask = np.array([[0, 64, 128, 192, 255]], dtype=np.uint8)
 
-        result = self.compositor.composite(frame, background, mask)
+        result = compositor.composite(frame, background, mask)
 
         expected = np.array([[0, 50, 100, 150, 200]], dtype=np.uint8)
         np.testing.assert_array_equal(result[0, :, 0], expected[0])
@@ -54,6 +55,51 @@ class InvisibilityCompositorTests(unittest.TestCase):
 
         self.assertEqual(result.shape, self.frame.shape)
         self.assertEqual(result.dtype, np.uint8)
+
+    def test_mask_expansion_covers_fringe_and_softens_outer_edge(self):
+        compositor = InvisibilityCompositor(
+            mask_expansion_pixels=8, feather_kernel_size=7
+        )
+        frame = np.zeros((61, 61, 3), dtype=np.uint8)
+        background = np.full((61, 61, 3), 255, dtype=np.uint8)
+        mask = np.zeros((61, 61), dtype=np.uint8)
+        mask[20:41, 20:41] = 255
+
+        result = compositor.composite(frame, background, mask)
+        alpha_line = result[30, :, 0]
+
+        self.assertEqual(alpha_line[30], 255)
+        self.assertGreater(alpha_line[12], 0)
+        self.assertLess(alpha_line[12], 255)
+        self.assertGreater(alpha_line[10], 0)
+        self.assertLess(alpha_line[10], 255)
+        self.assertEqual(alpha_line[8], 0)
+
+    def test_expansion_preserves_enclosed_non_cloak_hand_region(self):
+        compositor = InvisibilityCompositor(
+            mask_expansion_pixels=8, feather_kernel_size=7
+        )
+        frame = np.full((61, 61, 3), 40, dtype=np.uint8)
+        background = np.full((61, 61, 3), 220, dtype=np.uint8)
+        mask = np.zeros((61, 61), dtype=np.uint8)
+        mask[10:51, 10:51] = 255
+        mask[25:36, 25:36] = 0
+
+        result = compositor.composite(frame, background, mask)
+
+        np.testing.assert_array_equal(result[25:36, 25:36], frame[25:36, 25:36])
+
+    def test_expansion_size_must_be_non_negative_integer(self):
+        for value in (-1, 1.5, True):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    InvisibilityCompositor(mask_expansion_pixels=value)
+
+    def test_feather_kernel_size_must_be_positive_and_odd(self):
+        for value in (0, 4, True):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    InvisibilityCompositor(feather_kernel_size=value)
 
     def test_mismatched_frame_and_background_dimensions_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "dimensions must match"):

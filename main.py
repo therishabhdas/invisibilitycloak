@@ -138,7 +138,10 @@ def main():
             closing_kernel_size=config.MASK_CLOSING_KERNEL_SIZE,
             blur_kernel_size=config.MASK_BLUR_KERNEL_SIZE,
         )
-        compositor = InvisibilityCompositor()
+        compositor = InvisibilityCompositor(
+            mask_expansion_pixels=config.MASK_EXPANSION_PIXELS,
+            feather_kernel_size=config.MASK_FEATHER_KERNEL_SIZE,
+        )
 
         while True:
             frame = camera.read()
