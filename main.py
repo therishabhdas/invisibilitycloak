@@ -6,6 +6,7 @@ import config
 from src.background import BackgroundCalibrator
 from src.background_storage import BackgroundStorage
 from src.camera import Camera
+from src.compositor import InvisibilityCompositor
 from src.segmentation import CloakSegmenter
 
 
@@ -137,13 +138,19 @@ def main():
             closing_kernel_size=config.MASK_CLOSING_KERNEL_SIZE,
             blur_kernel_size=config.MASK_BLUR_KERNEL_SIZE,
         )
+        compositor = InvisibilityCompositor(
+            mask_expansion_pixels=config.MASK_EXPANSION_PIXELS,
+            feather_kernel_size=config.MASK_FEATHER_KERNEL_SIZE,
+        )
 
         while True:
             frame = camera.read()
             raw_mask, refined_mask = segmenter.process(frame)
+            output = compositor.composite(frame, background, refined_mask)
             cv2.imshow(config.WINDOW_NAME, frame)
             cv2.imshow("Raw Cloak Mask", raw_mask)
             cv2.imshow("Refined Cloak Mask", refined_mask)
+            cv2.imshow("Invisibility Output", output)
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), 27):
                 break

@@ -131,6 +131,7 @@ class CloakSegmenterTests(unittest.TestCase):
         background = np.full((4, 5, 3), 100, dtype=np.uint8)
         raw_mask = np.full((4, 5), 255, dtype=np.uint8)
         refined_mask = np.full((4, 5), 128, dtype=np.uint8)
+        output_frame = np.full((4, 5, 3), 200, dtype=np.uint8)
 
         class FakeCamera:
             def __init__(self):
@@ -151,11 +152,19 @@ class CloakSegmenterTests(unittest.TestCase):
                 self.asserted_frame = current_frame
                 return raw_mask, refined_mask
 
+        class FakeCompositor:
+            def composite(self, current_frame, selected_background, mask):
+                self.args = (current_frame, selected_background, mask)
+                return output_frame
+
         camera = FakeCamera()
+        compositor = FakeCompositor()
         with patch("main.Camera", return_value=camera) as camera_factory, patch(
             "main.BackgroundStorage"
         ), patch("main.select_background", return_value=background), patch(
             "main.CloakSegmenter", FakeSegmenter
+        ), patch(
+            "main.InvisibilityCompositor", return_value=compositor
         ), patch("main.cv2.imshow") as imshow, patch(
             "main.cv2.waitKey", return_value=ord("q")
         ), patch("main.cv2.destroyAllWindows"):
@@ -165,10 +174,19 @@ class CloakSegmenterTests(unittest.TestCase):
         self.assertTrue(camera.released)
         self.assertEqual(
             [call.args[0] for call in imshow.call_args_list],
-            ["Invisibility Cloak", "Raw Cloak Mask", "Refined Cloak Mask"],
+            [
+                "Invisibility Cloak",
+                "Raw Cloak Mask",
+                "Refined Cloak Mask",
+                "Invisibility Output",
+            ],
         )
         self.assertIs(imshow.call_args_list[1].args[1], raw_mask)
         self.assertIs(imshow.call_args_list[2].args[1], refined_mask)
+        self.assertIs(imshow.call_args_list[3].args[1], output_frame)
+        self.assertEqual(
+            compositor.args, (frame, background, refined_mask)
+        )
 
 
 if __name__ == "__main__":
