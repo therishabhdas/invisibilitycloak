@@ -31,9 +31,9 @@ to quit.
 
 The initial HSV values in `config.py` are placeholders. Adjust
 `CLOAK_HSV_RANGES` to match the cloak colour and lighting; provide multiple
-lower/upper HSV pairs for colours spanning the hue boundary. Opening,
-closing, and Gaussian blur kernel sizes are also configurable there and must
-be positive odd integers.
+lower/upper HSV pairs for colours spanning the hue boundary. Mask opening,
+closing, segmentation blur, expansion, and compositing feathering are
+configurable there. Kernel sizes must be positive odd integers.
 
 Background PNG files are stored in `backgrounds/`, using the profile name as
 the filename. This directory is git-ignored to avoid committing personal room
@@ -43,16 +43,17 @@ startup menu.
 
 The invisibility output blends the selected background into detected cloak
 pixels using the refined mask as a soft alpha mask. A configurable mask
-expansion (`MASK_EXPANSION_PIXELS` in `config.py`) dilates the mask before
-compositing to reduce green fringe. `MASK_FEATHER_KERNEL_SIZE` controls the
-Gaussian edge feathering; the expanded mask interior remains fully opaque.
-Enclosed mask holes are preserved to avoid replacing objects such as a hand in
-front of the cloak. Keep the camera stationary between calibration and use so
-the background aligns with the live scene.
-Capture the background with the entire scene clear of people and objects that
-may move into frame. The cloak fabric must be detected accurately; missed
-cloak pixels remain visible, while other pixels within the detected colour
-range may also be replaced.
+expansion (`MASK_EXPANSION_PIXELS`, currently 9 pixels) dilates the mask before
+compositing to reduce green fringe. `MASK_FEATHER_KERNEL_SIZE` (currently 7)
+controls Gaussian edge feathering; the expanded mask interior remains fully
+opaque. Enclosed mask holes are preserved to avoid replacing objects such as a
+hand in front of the cloak.
+
+Keep the camera stationary between calibration and use so the background
+aligns with the live scene. Capture the background without anyone in frame and
+remove objects that may move before calibration. The cloak fabric must be
+detected accurately; missed cloak pixels remain visible, while other pixels
+within the detected colour range may also be replaced.
 
 Edges may remain imperfect due to mask boundaries, lighting changes, shadows,
 or differences between calibration and live conditions. Any body parts not
