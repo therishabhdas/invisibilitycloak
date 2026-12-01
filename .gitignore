@@ -18,3 +18,7 @@ ENV/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Calibrated room backgrounds
+backgrounds/*
+!backgrounds/.gitkeep
