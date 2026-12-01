@@ -4,30 +4,29 @@ A Python webcam application with persistent background calibration profiles
 and configurable HSV cloak-colour detection. It displays the camera feed, raw
 detection mask, refined mask, and composited invisibility output.
 
-## Requirements
+## Windows setup
 
-- Python 3
-- A webcam
-
-Install the dependencies:
+Install Python 3, connect a webcam, then run these commands from the project
+directory:
 
 ```powershell
-python -m pip install -r requirements.txt
-```
-
-## Run
-
-From the project directory:
-
-```powershell
-python main.py
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
 At startup, choose a saved background, create a profile, recalibrate an
 existing profile, or exit. New backgrounds are captured as the median of 40
-camera frames after a 3-second countdown. Recalibration requires typing `YES`
-before the existing PNG is replaced. Press `Q` or `Esc` in the OpenCV window
-to quit.
+camera frames after a 3-second countdown. The live application uses a single
+OpenCV window showing the composited output with a small FPS/background-status
+HUD.
+
+## Controls
+
+- `Q` or `Esc`: quit.
+- `R`: recalibrate the active background. Confirm by typing `YES` in the
+  terminal, then leave the camera frame and press Enter.
+- `D`: toggle mask-coverage debug text in the same window.
 
 The initial HSV values in `config.py` are placeholders. Adjust
 `CLOAK_HSV_RANGES` to match the cloak colour and lighting; provide multiple
@@ -56,9 +55,9 @@ detected accurately; missed cloak pixels remain visible, while other pixels
 within the detected colour range may also be replaced.
 
 Edges may remain imperfect due to mask boundaries, lighting changes, shadows,
-or differences between calibration and live conditions. Any body parts not
-covered by the cloak remain visible; this effect does not make the entire
-person invisible.
+or differences between calibration and live conditions. The camera must stay
+stationary, and body parts not covered by the cloak remain visible; this
+effect does not make the entire person invisible.
 
 On Windows, the camera tries the DirectShow backend first and falls back to
 OpenCV's default backend if DirectShow cannot open it.
