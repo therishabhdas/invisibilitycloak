@@ -6,6 +6,7 @@ import config
 from src.background import BackgroundCalibrator
 from src.background_storage import BackgroundStorage
 from src.camera import Camera
+from src.segmentation import CloakSegmenter
 
 
 def _choose_profile(storage, input_fn, print_fn):
@@ -130,10 +131,19 @@ def main():
                 background.shape[1], background.shape[0]
             )
         )
+        segmenter = CloakSegmenter(
+            config.CLOAK_HSV_RANGES,
+            opening_kernel_size=config.MASK_OPENING_KERNEL_SIZE,
+            closing_kernel_size=config.MASK_CLOSING_KERNEL_SIZE,
+            blur_kernel_size=config.MASK_BLUR_KERNEL_SIZE,
+        )
 
         while True:
             frame = camera.read()
+            raw_mask, refined_mask = segmenter.process(frame)
             cv2.imshow(config.WINDOW_NAME, frame)
+            cv2.imshow("Raw Cloak Mask", raw_mask)
+            cv2.imshow("Refined Cloak Mask", refined_mask)
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), 27):
                 break

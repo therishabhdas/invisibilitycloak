@@ -1,8 +1,9 @@
 # Invisibility Cloak
 
-A Python webcam application with persistent background calibration profiles.
-The live preview and profile selection are implemented; cloak colour detection
-and compositing are not implemented yet.
+A Python webcam application with persistent background calibration profiles
+and configurable HSV cloak-colour detection. It displays the camera feed, raw
+detection mask, and refined mask; background replacement and compositing are
+not implemented yet.
 
 ## Requirements
 
@@ -28,6 +29,12 @@ existing profile, or exit. New backgrounds are captured as the median of 40
 camera frames after a 3-second countdown. Recalibration requires typing `YES`
 before the existing PNG is replaced. Press `Q` or `Esc` in the OpenCV window
 to quit.
+
+The initial HSV values in `config.py` are placeholders. Adjust
+`CLOAK_HSV_RANGES` to match the cloak colour and lighting; provide multiple
+lower/upper HSV pairs for colours spanning the hue boundary. Opening,
+closing, and Gaussian blur kernel sizes are also configurable there and must
+be positive odd integers.
 
 Background PNG files are stored in `backgrounds/`, using the profile name as
 the filename. This directory is git-ignored to avoid committing personal room
